@@ -1,0 +1,51 @@
+{
+  "name": "torreo",
+  "version": "0.1.0",
+  "description": "Light and dark themes with no flash on load, and transitions between them",
+  "keywords": [
+    "theme",
+    "dark-mode",
+    "color-scheme",
+    "view-transitions"
+  ],
+  "homepage": "https://prmgrammer.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prmgrammer/torreo.git"
+  },
+  "bugs": "https://github.com/prmgrammer/torreo/issues",
+  "license": "MIT",
+  "author": "Paul McIntosh",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./head": {
+      "types": "./dist/head.d.ts",
+      "default": "./dist/head.js"
+    },
+    "./controller": {
+      "types": "./dist/controller.d.ts",
+      "default": "./dist/controller.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
