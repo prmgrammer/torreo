@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTheme, type ThemeController } from '../src/controller.js';
+import { defineToggle, TorreoToggle } from '../src/toggle.js';
+import { mockSystem, otherTabWrites, resetDocument } from './helpers.js';
+
+let theme: ThemeController;
+let extra: ThemeController[] = [];
+
+function mount(html = '<torreo-toggle></torreo-toggle>') {
+  document.body.innerHTML = html;
+  return document.body.querySelector('torreo-toggle') as TorreoToggle;
+}
+
+function buttons(el: Element) {
+  return [...el.shadowRoot!.querySelectorAll('button')];
+}
+
+function pressed(el: Element) {
+  return buttons(el)
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.dataset.mode);
+}
+
+/** The text a button shows: slotted content if any, otherwise the slot's fallback. */
+function label(button: HTMLButtonElement) {
+  const slot = button.querySelector('slot')!;
+  const assigned = slot.assignedNodes();
+  return (assigned.length ? assigned : [...slot.childNodes]).map((n) => n.textContent).join('').trim();
+}
+
+beforeEach(() => {
+  resetDocument();
+  mockSystem(false);
+  theme = createTheme({ transition: 'none' });
+  defineToggle({ theme });
+});
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  theme.destroy();
+  for (const t of extra) t.destroy();
+  extra = [];
+});
+
+describe('defineToggle', () => {
+  it('registers the element and returns the controller', () => {
+    expect(customElements.get('torreo-toggle')).toBeDefined();
+    expect(defineToggle({ theme })).toBe(theme);
+    expect(mount()).toBeInstanceOf(TorreoToggle);
+  });
+
+  it('is safe to call again', () => {
+    expect(() => defineToggle()).not.toThrow();
+    expect(defineToggle()).toBe(theme);
+  });
+
+  it('registers under another name', () => {
+    defineToggle({ theme, name: 'theme-switch' });
+    document.body.innerHTML = '<theme-switch></theme-switch>';
+    const el = document.querySelector('theme-switch')!;
+    expect(el).toBeInstanceOf(TorreoToggle);
+    expect(buttons(el)).toHaveLength(3);
+  });
+
+  it('refuses a name taken by another element', () => {
+    customElements.define('not-a-toggle', class extends HTMLElement {});
+    expect(() => defineToggle({ theme, name: 'not-a-toggle' })).toThrow(/already defined/);
+  });
+
+  it('moves toggles on the page to a new controller', () => {
+    const el = mount();
+    const next = createTheme({ transition: 'none' });
+    extra.push(next);
+    defineToggle({ theme: next });
+    expect(el.theme).toBe(next);
+    buttons(el)[2]!.click();
+    expect(next.mode).toBe('dark');
+    defineToggle({ theme });
+  });
+});
+
+describe('markup', () => {
+  it('renders three real buttons in a labelled group', () => {
+    const el = mount();
+    const group = el.shadowRoot!.querySelector('[role="group"]')!;
+    expect(group.getAttribute('aria-label')).toBe('Theme');
+    const all = buttons(el);
+    expect(all.map((b) => b.type)).toEqual(['button', 'button', 'button']);
+    expect(all.map(label)).toEqual(['Auto', 'Light', 'Dark']);
+    expect(all.map((b) => b.getAttribute('part'))).toEqual([
+      'button auto selected',
+      'button light',
+      'button dark',
+    ]);
+  });
+
+  it('takes labels from attributes, and follows changes to them', () => {
+    const el = mount(
+      '<torreo-toggle label="Color theme" label-auto="System" label-light="Light roast" label-dark="Dark roast"></torreo-toggle>',
+    );
+    expect(el.shadowRoot!.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Color theme');
+    expect(buttons(el).map(label)).toEqual(['System', 'Light roast', 'Dark roast']);
+    el.setAttribute('label-dark', 'Espresso');
+    expect(label(buttons(el)[2]!)).toBe('Espresso');
+    el.removeAttribute('label-auto');
+    expect(label(buttons(el)[0]!)).toBe('Auto');
+  });
+
+  it('lets slotted content replace a label', () => {
+    const el = mount('<torreo-toggle><span slot="dark">🌙 Night</span></torreo-toggle>');
+    expect(label(buttons(el)[2]!)).toBe('🌙 Night');
+    expect(label(buttons(el)[0]!)).toBe('Auto');
+  });
+
+  it('styles itself through custom properties', () => {
+    const el = mount();
+    const css = [
+      ...el.shadowRoot!.adoptedStyleSheets.flatMap((s) => [...s.cssRules].map((r) => r.cssText)),
+      ...[...el.shadowRoot!.querySelectorAll('style')].map((s) => s.textContent),
+    ].join('\n');
+    for (const property of [
+      '--torreo-toggle-selected-background',
+      '--torreo-toggle-selected-color',
+      '--torreo-toggle-height',
+      '--torreo-toggle-focus-color',
+    ]) {
+      expect(css).toContain(property);
+    }
+  });
+
+  it('shares one stylesheet between toggles', () => {
+    document.body.innerHTML = '<torreo-toggle></torreo-toggle><torreo-toggle></torreo-toggle>';
+    const [a, b] = [...document.querySelectorAll('torreo-toggle')];
+    const sheet = a!.shadowRoot!.adoptedStyleSheets[0];
+    expect(sheet).toBeInstanceOf(CSSStyleSheet);
+    expect(b!.shadowRoot!.adoptedStyleSheets).toEqual([sheet]);
+    expect(a!.shadowRoot!.querySelector('style')).toBeNull();
+  });
+});
+
+describe('behaviour', () => {
+  it('shows the current mode as pressed', () => {
+    theme.set('dark');
+    expect(pressed(mount())).toEqual(['dark']);
+  });
+
+  it('sets the mode on click, passing the button as the trigger', () => {
+    const el = mount();
+    const set = vi.spyOn(theme, 'set');
+    const dark = buttons(el)[2]!;
+    dark.click();
+    expect(set).toHaveBeenCalledWith('dark', dark);
+    expect(theme.mode).toBe('dark');
+    expect(pressed(el)).toEqual(['dark']);
+    expect(dark.getAttribute('part')).toBe('button dark selected');
+    expect(localStorage.getItem('theme')).toBe('dark');
+  });
+
+  it('follows changes made elsewhere', () => {
+    const el = mount();
+    theme.set('light');
+    expect(pressed(el)).toEqual(['light']);
+    otherTabWrites('theme', 'dark');
+    expect(pressed(el)).toEqual(['dark']);
+  });
+
+  it('keeps several toggles in step', () => {
+    document.body.innerHTML = '<torreo-toggle></torreo-toggle><torreo-toggle></torreo-toggle>';
+    const [header, footer] = [...document.querySelectorAll('torreo-toggle')];
+    buttons(header!)[1]!.click();
+    expect(pressed(footer!)).toEqual(['light']);
+  });
+
+  it('can use its own controller', () => {
+    const own = createTheme({ transition: 'none', storageKey: 'other' });
+    extra.push(own);
+    const el = mount();
+    el.theme = own;
+    buttons(el)[2]!.click();
+    expect(own.mode).toBe('dark');
+    expect(theme.mode).toBe('auto');
+    theme.set('light');
+    expect(pressed(el)).toEqual(['dark']);
+  });
+
+  it('stops listening when removed and picks up again when re-added', () => {
+    const el = mount();
+    el.remove();
+    const subscribe = vi.spyOn(theme, 'subscribe');
+    theme.set('dark');
+    expect(pressed(el)).toEqual(['auto']);
+    document.body.append(el);
+    expect(pressed(el)).toEqual(['dark']);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(buttons(el)).toHaveLength(3);
+  });
+
+  it('does not leak subscriptions', () => {
+    const el = mount();
+    const unsubscribes: ReturnType<typeof vi.fn>[] = [];
+    const subscribe = theme.subscribe.bind(theme);
+    vi.spyOn(theme, 'subscribe').mockImplementation((fn) => {
+      const off = vi.fn(subscribe(fn));
+      unsubscribes.push(off);
+      return off;
+    });
+    for (let i = 0; i < 5; i++) {
+      el.remove();
+      document.body.append(el);
+    }
+    el.remove();
+    expect(unsubscribes).toHaveLength(5);
+    for (const off of unsubscribes) expect(off).toHaveBeenCalledTimes(1);
+  });
+});

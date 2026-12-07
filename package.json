@@ -30,6 +30,10 @@
     "./controller": {
       "types": "./dist/controller.d.ts",
       "default": "./dist/controller.js"
+    },
+    "./toggle": {
+      "types": "./dist/toggle.d.ts",
+      "default": "./dist/toggle.js"
     }
   },
   "files": [

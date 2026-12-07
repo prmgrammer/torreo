@@ -13,3 +13,4 @@ All notable changes to this project are documented here. The format is based on
 - Animated switches with the View Transitions API: `pour` (the default), `fade`, `none` or a custom function, through the `transition` option. `set()` takes the trigger element the pour starts from, and the `darker` option picks which theme pours in.
 - Instant switches when the API is missing, reduced motion is on, the visible theme doesn't change, or the change comes from the system or another tab.
 - Only one transition runs at a time; a new switch skips the running one.
+- `<torreo-toggle>`: three buttons with `aria-pressed` in a labelled group, registered with `defineToggle()`. Labels come from attributes or slots, styling from CSS custom properties and parts. Every toggle on a page shares one controller.

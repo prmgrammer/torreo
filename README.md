@@ -6,13 +6,12 @@ Light and dark themes with no flash on load, and transitions between them.
 - A three-way choice: Auto (follow the system), Light and Dark.
 - Only explicit choices are saved. Auto follows the system live, even while the page is open.
 - Open tabs stay in sync.
+- A ready-made toggle: three real buttons with pressed states for screen readers, styled with CSS custom properties.
 - Switching pours the dark theme in from the button you pressed, and drains it out again. Or fades, or doesn't animate, or runs your own transition.
 - Sets `color-scheme`, so scrollbars and form controls match.
 - Zero dependencies, ESM, typed, and each part is its own export.
 
 **Live demo:** [prmgrammer.com](https://prmgrammer.com) uses Torreo. Try the switch in the header.
-
-> Torreo is in early development. The toggle element is on the way.
 
 ## Install
 
@@ -41,7 +40,27 @@ import { headScript } from 'torreo/head';
 </head>
 ```
 
-Then create the controller in your client code:
+Add the toggle where you want it, and register it in your client code:
+
+```html
+<torreo-toggle label="Color theme"></torreo-toggle>
+
+<script type="module">
+  import { defineToggle } from 'torreo/toggle';
+  defineToggle();
+</script>
+```
+
+That's all most sites need. `defineToggle()` creates the theme controller (with the pour transition), and every toggle on the page shares it. To configure the controller, create it yourself and pass it in:
+
+```js
+import { createTheme } from 'torreo/controller';
+import { defineToggle } from 'torreo/toggle';
+
+defineToggle({ theme: createTheme({ transition: 'fade' }) });
+```
+
+To build your own control instead, use the controller directly:
 
 ```js
 import { createTheme } from 'torreo/controller';
@@ -82,6 +101,20 @@ Style each theme with the attribute, and keep a `prefers-color-scheme` fallback 
 | `controller.subscribe(fn)` | Calls `fn({ mode, effective })` after every change, including system changes in `auto` and changes from other tabs. Returns an unsubscribe function. |
 | `controller.destroy()` | Removes all listeners and skips any running transition. The page keeps its current theme. |
 
+### `torreo/toggle`
+
+| Export | Description |
+| --- | --- |
+| `defineToggle({ theme?, name? })` | Registers the element (as `<torreo-toggle>` unless `name` is given) and sets the controller toggles use. Without `theme`, creates one with `createTheme()`. Returns the controller. Safe to call more than once. |
+| `TorreoToggle` | The element class. Its `theme` property sets a controller for one toggle, overriding the shared one. |
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `label` | `'Theme'` | Accessible name of the button group. |
+| `label-auto`, `label-light`, `label-dark` | `'Auto'`, `'Light'`, `'Dark'` | Button text. |
+
+For icons, put content in the slots named `auto`, `light` and `dark`. Give icon-only content an accessible name, for example `<svg slot="dark" aria-label="Dark" role="img">`.
+
 ### `torreo/head`
 
 | Export | Description |
@@ -103,6 +136,43 @@ The head snippet and the controller take the same options. Use the same values f
 | `darker` | `'dark'` | Controller only: the theme the pour fills with. Switching to the other one drains. |
 
 Everything is also exported from `torreo`.
+
+## Styling the toggle
+
+The toggle is a pill-shaped group of three buttons, each at least 44px tall. It inherits the font, and its defaults use the system colors, so it works unstyled in both themes. Set these custom properties on `torreo-toggle` (or any ancestor) to match your site:
+
+| Property | Default | Use |
+| --- | --- | --- |
+| `--torreo-toggle-background` | `transparent` | Track |
+| `--torreo-toggle-border-color` | `currentColor` at 30% | Track border |
+| `--torreo-toggle-border-width` | `1px` | Track border |
+| `--torreo-toggle-padding` | `3px` | Space between the track and the buttons |
+| `--torreo-toggle-gap` | `0` | Space between buttons |
+| `--torreo-toggle-radius` | `999px` | Track and button corners |
+| `--torreo-toggle-height` | `44px` | Minimum button height and width |
+| `--torreo-toggle-button-padding` | `0 1em` | Button padding |
+| `--torreo-toggle-color` | `inherit` | Button text |
+| `--torreo-toggle-font-weight` | `inherit` | Button text |
+| `--torreo-toggle-selected-background` | `CanvasText` | Pressed button fill |
+| `--torreo-toggle-selected-color` | `Canvas` | Pressed button text |
+| `--torreo-toggle-selected-font-weight` | `inherit` | Pressed button text |
+| `--torreo-toggle-focus-color` | `CanvasText` | Keyboard focus ring |
+| `--torreo-toggle-focus-width` | `2px` | Keyboard focus ring |
+| `--torreo-toggle-focus-offset` | `2px` | Keyboard focus ring |
+
+```css
+torreo-toggle {
+  --torreo-toggle-background: var(--surface);
+  --torreo-toggle-border-color: var(--rule);
+  --torreo-toggle-selected-background: var(--brand);
+  --torreo-toggle-selected-color: var(--bg);
+  --torreo-toggle-focus-color: var(--brand);
+}
+```
+
+For anything else, the parts are `group`, `button`, `auto`, `light`, `dark` and `selected` (on the pressed button), for example `torreo-toggle::part(selected) { box-shadow: none; }`. In forced-colors mode the pressed button uses the system's selected colors.
+
+The toggle renders once its script runs. Reserve its space so the header doesn't shift, with `torreo-toggle:not(:defined) { display: inline-block; width: 232px; height: 52px; }` sized to your labels. Without JavaScript the toggle stays empty and the page follows the system theme through your CSS fallback.
 
 ## Transitions
 
@@ -158,7 +228,7 @@ The built-in `pour` and `fade` are exported too, so a custom transition can hand
 
 ## How the no-flash snippet works
 
-A theme set by a script that runs after the page loads arrives too late: the browser has already painted the default colours, and readers see a flash of the wrong theme.
+A theme set by a script that runs after the page loads arrives too late: the browser has already painted the default colors, and readers see a flash of the wrong theme.
 
 The head snippet is an inline script of under 300 bytes, so it runs while `<head>` is parsed, before anything is drawn. It:
 
