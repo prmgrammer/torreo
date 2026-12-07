@@ -10,3 +10,6 @@ All notable changes to this project are documented here. The format is based on
 
 - `createTheme()` controller with `auto`, `light` and `dark` modes. Saves only explicit choices, follows the system theme live in `auto`, and syncs across tabs.
 - No-flash head snippet: `headScript`, `createHeadScript()` and `headTag()`.
+- Animated switches with the View Transitions API: `pour` (the default), `fade`, `none` or a custom function, through the `transition` option. `set()` takes the trigger element the pour starts from, and the `darker` option picks which theme pours in.
+- Instant switches when the API is missing, reduced motion is on, the visible theme doesn't change, or the change comes from the system or another tab.
+- Only one transition runs at a time; a new switch skips the running one.
