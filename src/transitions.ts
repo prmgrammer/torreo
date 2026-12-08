@@ -1,11 +1,14 @@
 import type { Theme } from './shared.js';
 
 export interface TransitionContext {
-  /** The theme on the page before the switch. */
+  /** The theme on the page before the switch. For `animate()`, the current theme. */
   from: Theme;
-  /** The theme after the switch. */
+  /** The theme after the switch. For `animate()`, the current theme. */
   to: Theme;
-  /** True when `to` is the darker theme (see the controller's `darker` option). */
+  /**
+   * True when `to` is the darker theme (see the controller's `darker` option),
+   * or, for `animate()`, the `darker` it was given.
+   */
   darker: boolean;
   /** Centre of the element that triggered the switch, in viewport pixels, or null. */
   origin: { x: number; y: number } | null;

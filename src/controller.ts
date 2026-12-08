@@ -34,6 +34,15 @@ export interface ThemeState {
 
 export type ThemeListener = (state: ThemeState) => void;
 
+export interface AnimateOptions {
+  /** The element that was clicked, passed to the transition as its `origin`. */
+  trigger?: Element | null;
+  /** The transition for this change. Default: the controller's `transition`. */
+  transition?: TransitionName | TransitionFunction;
+  /** Passed to the transition as `darker`: true when the page gets darker. Default `false`. */
+  darker?: boolean;
+}
+
 export interface ThemeController {
   readonly mode: Mode;
   readonly effective: Theme;
@@ -43,6 +52,14 @@ export interface ThemeController {
    * element that was clicked so the pour starts from it.
    */
   set(mode: Mode, trigger?: Element | null): void;
+  /**
+   * Run another change to the page, such as a palette or accent color, through
+   * the same transitions as a theme switch: one at a time, and instant with
+   * reduced motion or without the View Transitions API. `change` updates the
+   * page. It runs once, and may run late if the transition is skipped, so it
+   * should apply the latest state rather than one captured earlier.
+   */
+  animate(change: () => void, options?: AnimateOptions): void;
   /** Call `listener` after every change to `mode` or `effective`. Returns an unsubscribe function. */
   subscribe(listener: ThemeListener): () => void;
   /** Remove all listeners and skip any running transition. The page keeps its current theme. */
@@ -67,6 +84,13 @@ function query(media: string): MediaQueryList | null {
 
 const never = () => new Promise<void>(() => {});
 
+function resolveTransition(option: TransitionName | TransitionFunction): TransitionFunction | null {
+  if (typeof option === 'function') return option;
+  if (option === 'none') return null;
+  if (option === 'pour' || option === 'fade') return NAMED[option];
+  throw new TypeError(`torreo: unknown transition ${JSON.stringify(option)}`);
+}
+
 function report(error: unknown): void {
   if (typeof reportError === 'function') reportError(error);
   else console.error(error);
@@ -82,12 +106,7 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
   const attribute = options.attribute ?? DEFAULT_ATTRIBUTE;
   const root = options.root ?? document.documentElement;
   const darker = options.darker ?? 'dark';
-  const transitionOption = options.transition ?? 'pour';
-  let animation: TransitionFunction | null;
-  if (typeof transitionOption === 'function') animation = transitionOption;
-  else if (transitionOption === 'none') animation = null;
-  else if (transitionOption === 'pour' || transitionOption === 'fade') animation = NAMED[transitionOption];
-  else throw new TypeError(`torreo: unknown transition ${JSON.stringify(transitionOption)}`);
+  const animation = resolveTransition(options.transition ?? 'pour');
 
   const storage = getStorage();
   const media = query(DARK_QUERY);
@@ -139,14 +158,18 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
   }
 
   function canAnimate(): boolean {
-    return (
-      animation !== null &&
-      typeof document.startViewTransition === 'function' &&
-      !query(REDUCED_MOTION)?.matches
-    );
+    return typeof document.startViewTransition === 'function' && !query(REDUCED_MOTION)?.matches;
   }
 
-  function transition(fn: TransitionFunction, from: Theme, to: Theme, trigger: Element | null) {
+  interface Switch {
+    from: Theme;
+    to: Theme;
+    darker: boolean;
+    trigger: Element | null;
+  }
+
+  /** Run `change` inside a view transition animated by `fn`. */
+  function transition(fn: TransitionFunction, change: () => void, { from, to, darker, trigger }: Switch) {
     let origin: TransitionContext['origin'] = null;
     if (trigger) {
       const rect = trigger.getBoundingClientRect();
@@ -155,9 +178,9 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
 
     let viewTransition: ViewTransition;
     try {
-      viewTransition = document.startViewTransition(apply);
+      viewTransition = document.startViewTransition(change);
     } catch {
-      apply();
+      change();
       return;
     }
 
@@ -188,7 +211,7 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
     const context: TransitionContext = {
       from,
       to,
-      darker: to === darker,
+      darker,
       origin,
       ready: viewTransition.ready.then(
         () => (ended ? never() : undefined),
@@ -223,8 +246,11 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
     effective = nextEffective;
     if (nextEffective !== from) {
       skipRunning();
-      if (animate && animation && canAnimate()) transition(animation, from, nextEffective, trigger);
-      else apply();
+      if (animate && animation && canAnimate()) {
+        transition(animation, apply, { from, to: nextEffective, darker: nextEffective === darker, trigger });
+      } else {
+        apply();
+      }
     }
     const state: ThemeState = { mode, effective };
     for (const listener of [...listeners]) listener(state);
@@ -258,6 +284,24 @@ export function createTheme(options: ThemeOptions = {}): ThemeController {
       if (destroyed) return;
       write(next);
       update(next, true, trigger);
+    },
+    animate(change, { trigger = null, transition: option, darker: getsDarker = false } = {}) {
+      if (typeof change !== 'function') throw new TypeError('torreo: animate() needs a function');
+      const fn = option === undefined ? animation : resolveTransition(option);
+      skipRunning();
+      if (destroyed || !fn || !canAnimate()) {
+        change();
+        return;
+      }
+      // An error in `change` would otherwise vanish into the transition's promises.
+      const run = () => {
+        try {
+          change();
+        } catch (error) {
+          report(error);
+        }
+      };
+      transition(fn, run, { from: effective, to: effective, darker: getsDarker, trigger });
     },
     subscribe(listener) {
       if (destroyed) return () => {};

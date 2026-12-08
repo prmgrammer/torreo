@@ -353,3 +353,127 @@ describe('cleanup', () => {
     expect(document.adoptedStyleSheets).toHaveLength(0);
   });
 });
+
+describe('animate()', () => {
+  /** A change that applies the latest palette, as animate() asks. */
+  function palette() {
+    let current = 'coffee';
+    return (next: string) => {
+      current = next;
+      return () => html.setAttribute('data-palette', current);
+    };
+  }
+
+  afterEach(() => html.removeAttribute('data-palette'));
+
+  it('runs the change inside a transition, with the current theme and the trigger', () => {
+    mockSystem(true);
+    const vt = mockViewTransitions();
+    const { fn, contexts } = recorder();
+    const t = create({ transition: fn });
+    const change = vi.fn(() => html.setAttribute('data-palette', 'matrix'));
+
+    t.animate(change, { trigger: buttonAt(120, 30), darker: true });
+    expect(vt.start).toHaveBeenCalledTimes(1);
+    expect(change).not.toHaveBeenCalled();
+    expect(contexts[0]).toMatchObject({ from: 'dark', to: 'dark', darker: true, origin: { x: 120, y: 30 } });
+
+    vt.last!.update();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(html.getAttribute('data-palette')).toBe('matrix');
+  });
+
+  it('defaults darker to false and uses the transition it is given', () => {
+    mockSystem(false);
+    mockViewTransitions();
+    const controllerDefault = recorder();
+    const given = recorder();
+    const t = create({ transition: controllerDefault.fn });
+    t.animate(() => {}, { transition: given.fn });
+    expect(controllerDefault.fn).not.toHaveBeenCalled();
+    expect(given.contexts[0]).toMatchObject({ from: 'light', to: 'light', darker: false, origin: null });
+  });
+
+  it('animates with a transition of its own even when the controller has none', () => {
+    mockSystem(false);
+    const vt = mockViewTransitions();
+    const t = create({ transition: 'none' });
+    t.animate(() => {}, { transition: 'fade' });
+    expect(vt.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an unknown transition name and a missing function', () => {
+    mockSystem(false);
+    const t = create();
+    expect(() => t.animate(() => {}, { transition: 'spill' as never })).toThrow(/unknown transition "spill"/);
+    expect(() => t.animate(undefined as never)).toThrow(/needs a function/);
+  });
+
+  it.each([
+    ['with transition none', { transition: 'none' as const }, {}],
+    ['with reduced motion', {}, { reducedMotion: true }],
+  ])('changes at once %s', (_, animateOptions, system) => {
+    mockSystem(false, system);
+    const vt = mockViewTransitions();
+    const t = create();
+    const change = vi.fn();
+    t.animate(change, animateOptions);
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(vt.start).not.toHaveBeenCalled();
+  });
+
+  it('changes at once without the View Transitions API, or after destroy', () => {
+    mockSystem(false);
+    const t = create();
+    const change = vi.fn();
+    t.animate(change);
+    expect(change).toHaveBeenCalledTimes(1);
+
+    const vt = mockViewTransitions();
+    t.destroy();
+    t.animate(change);
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(vt.start).not.toHaveBeenCalled();
+  });
+
+  it('shares one transition slot with theme switches', async () => {
+    mockSystem(false);
+    const vt = mockViewTransitions();
+    const t = create();
+    const setPalette = palette();
+
+    t.set('dark');
+    t.animate(setPalette('matrix'));
+    t.set('light');
+    t.animate(setPalette('coffee'));
+    t.animate(setPalette('matrix'));
+    await flush();
+
+    // Each new request skipped the one before it, so one transition is left running.
+    expect(vt.started).toHaveLength(5);
+    for (const v of vt.started.slice(0, -1)) expect(v.skipped).toBe(true);
+    expect(vt.started.filter((v) => !v.ended)).toEqual([vt.last]);
+
+    vt.last!.finish();
+    await flush();
+    expect(html.getAttribute('data-theme')).toBe('light');
+    expect(html.getAttribute('data-palette')).toBe('matrix');
+    expect(document.adoptedStyleSheets).toHaveLength(0);
+  });
+
+  it('reports an error thrown by the change and still finishes', async () => {
+    mockSystem(false);
+    const vt = mockViewTransitions();
+    const error = new Error('broken');
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    const t = create();
+    t.animate(() => {
+      throw error;
+    });
+    vt.last!.finish();
+    await flush();
+    expect(reported).toHaveBeenCalledWith(error);
+    expect(document.adoptedStyleSheets).toHaveLength(0);
+  });
+});

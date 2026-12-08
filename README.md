@@ -98,6 +98,7 @@ Style each theme with the attribute, and keep a `prefers-color-scheme` fallback 
 | `controller.mode` | `'auto'`, `'light'` or `'dark'`: what the reader picked. |
 | `controller.effective` | `'light'` or `'dark'`: the theme on the page. |
 | `controller.set(mode, trigger?)` | Switches mode. `light` and `dark` are saved; `auto` clears the saved choice. State updates immediately and the page follows through the transition. `trigger` is the element the pour starts from. Throws a `TypeError` on an unknown mode. |
+| `controller.animate(change, options?)` | Runs another change to the page, such as a palette, through the same transitions as a theme switch. See [Animating other changes](#animating-other-changes). |
 | `controller.subscribe(fn)` | Calls `fn({ mode, effective })` after every change, including system changes in `auto` and changes from other tabs. Returns an unsubscribe function. |
 | `controller.destroy()` | Removes all listeners and skips any running transition. The page keeps its current theme. |
 
@@ -197,8 +198,8 @@ A transition is a function. Torreo calls it right after the view transition star
 
 | Field | Description |
 | --- | --- |
-| `from`, `to` | The theme before and after. |
-| `darker` | `true` when `to` is the darker theme. |
+| `from`, `to` | The theme before and after. For `animate()`, both are the current theme. |
+| `darker` | `true` when `to` is the darker theme. For `animate()`, the `darker` it was given. |
 | `origin` | `{ x, y }`, the centre of the trigger in viewport pixels, or `null`. |
 | `ready` | Resolves when the snapshots can be animated. Never rejects; never settles if the transition ends or is skipped first. |
 | `signal` | An `AbortSignal` aborted when the transition finishes or is skipped, before the snapshots are removed. Cancel your animations when it fires. |
@@ -225,6 +226,34 @@ const theme = createTheme({
 ```
 
 The built-in `pour` and `fade` are exported too, so a custom transition can hand off to one of them.
+
+### Animating other changes
+
+_Added in 0.2.0._
+
+A page can restyle itself in ways other than light and dark: a second palette, an accent color, a high-contrast mode. `controller.animate(change, options?)` runs `change` inside a view transition, under the same rules as a theme switch: one transition at a time (a theme switch skips a running `animate()`, and the other way round), and an instant change when the API is missing or reduced motion is on.
+
+| Option | Description |
+| --- | --- |
+| `trigger` | The element that was clicked, passed to the transition as `origin`. |
+| `transition` | `'pour'`, `'fade'`, `'none'` or a function. Default: the controller's `transition`. |
+| `darker` | Passed to the transition as `darker`, so the pour fills instead of draining. Default `false`. |
+
+```js
+let palette = 'coffee';
+
+button.addEventListener('click', () => {
+  palette = palette === 'coffee' ? 'mint' : 'coffee';
+  // Apply the latest value, not one captured now: if another switch skips this
+  // transition, the browser may run the change late.
+  theme.animate(() => (document.documentElement.dataset.palette = palette), {
+    trigger: button,
+    darker: palette === 'coffee',
+  });
+});
+```
+
+An error thrown by `change` inside a transition is reported with `reportError()`, and the transition still finishes.
 
 ## How the no-flash snippet works
 

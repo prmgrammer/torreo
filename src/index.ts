@@ -1,5 +1,5 @@
 export { createTheme } from './controller.js';
-export type { ThemeController, ThemeListener, ThemeOptions, ThemeState } from './controller.js';
+export type { AnimateOptions, ThemeController, ThemeListener, ThemeOptions, ThemeState } from './controller.js';
 export { createHeadScript, headScript, headTag } from './head.js';
 export type { HeadOptions, HeadTagOptions } from './head.js';
 export { defineToggle, TorreoToggle } from './toggle.js';
