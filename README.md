@@ -107,12 +107,13 @@ Style each theme with the attribute, and keep a `prefers-color-scheme` fallback 
 | Export | Description |
 | --- | --- |
 | `defineToggle({ theme?, name? })` | Registers the element (as `<torreo-toggle>` unless `name` is given) and sets the controller toggles use. Without `theme`, creates one with `createTheme()`. Returns the controller. Safe to call more than once. |
-| `TorreoToggle` | The element class. Its `theme` property sets a controller for one toggle, overriding the shared one. |
+| `TorreoToggle` | The element class. Its `theme` property sets a controller for one toggle, overriding the shared one, and its `compact` property mirrors the `compact` attribute. |
 
 | Attribute | Default | Description |
 | --- | --- | --- |
 | `label` | `'Theme'` | Accessible name of the button group. |
 | `label-auto`, `label-light`, `label-dark` | `'Auto'`, `'Light'`, `'Dark'` | Button text. |
+| `compact` | off | Show the buttons as icons, with their text kept for screen readers and as tooltips (see [Compact](#compact)). |
 
 For icons, put content in the slots named `auto`, `light` and `dark`. Give icon-only content an accessible name, for example `<svg slot="dark" aria-label="Dark" role="img">`.
 
@@ -173,9 +174,25 @@ torreo-toggle {
 }
 ```
 
-For anything else, the parts are `group`, `button`, `auto`, `light`, `dark` and `selected` (on the pressed button), for example `torreo-toggle::part(selected) { box-shadow: none; }`. In forced-colors mode the pressed button uses the system's selected colors.
+For anything else, the parts are `group`, `button`, `auto`, `light`, `dark`, `icon` and `selected` (on the pressed button), for example `torreo-toggle::part(selected) { box-shadow: none; }`. In forced-colors mode the pressed button uses the system's selected colors.
 
 The toggle renders once its script runs. Reserve its space so the header doesn't shift, with `torreo-toggle:not(:defined) { display: inline-block; width: 232px; height: 52px; }` sized to your labels. Without JavaScript the toggle stays empty and the page follows the system theme through your CSS fallback.
+
+### Compact
+
+Add the `compact` attribute (or set the `compact` property) to show each button as an icon: a half-filled circle for Auto, a sun for Light and a moon for Dark. The labels stay in the buttons for screen readers and show as tooltips, so the buttons keep their names. Compact buttons are 32px square by default.
+
+```html
+<torreo-toggle compact label="Color theme"></torreo-toggle>
+```
+
+| Property | Default | Styles |
+| --- | --- | --- |
+| `--torreo-toggle-compact-height` | `32px` | Compact button height and width |
+| `--torreo-toggle-compact-button-padding` | `0` | Compact button padding |
+| `--torreo-toggle-icon-size` | `1.2em` | Icon size |
+
+A navigation that folds as space runs out can switch it for you: [Pergo](https://github.com/prmgrammer/pergo) sets `compact` on the toggle while its links are compact.
 
 ## Transitions
 

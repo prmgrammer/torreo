@@ -4,6 +4,45 @@ import { DARK_QUERY, MODES, type Mode, type Theme } from './shared.js';
 const DEFAULT_LABELS: Record<Mode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
 const DEFAULT_GROUP_LABEL = 'Theme';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Icons for the compact toggle, on a 24-unit grid, drawn in the button's text
+ * colour: a half-filled circle for Auto, a sun for Light, a moon for Dark.
+ * Each entry is a list of [tag, attributes] pairs.
+ */
+const ICONS: Record<Mode, [string, Record<string, string>][]> = {
+  auto: [
+    ['circle', { cx: '12', cy: '12', r: '8' }],
+    ['path', { d: 'M12 4a8 8 0 0 1 0 16z', fill: 'currentColor', stroke: 'none' }],
+  ],
+  light: [
+    ['circle', { cx: '12', cy: '12', r: '4' }],
+    [
+      'path',
+      {
+        d: 'M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8',
+      },
+    ],
+  ],
+  dark: [['path', { d: 'M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z' }]],
+};
+
+function icon(mode: Mode): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('part', 'icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const [tag, attributes] of ICONS[mode]) {
+    const shape = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
+    svg.append(shape);
+  }
+  return svg;
+}
+
 const CSS = `
 :host {
   display: inline-block;
@@ -21,6 +60,7 @@ const CSS = `
   background: var(--torreo-toggle-background, transparent);
 }
 button {
+  position: relative;
   min-height: var(--torreo-toggle-height, 44px);
   min-width: var(--torreo-toggle-height, 44px);
   margin: 0;
@@ -36,6 +76,35 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.4em;
+}
+.icon {
+  display: none;
+  flex: none;
+  width: var(--torreo-toggle-icon-size, 1.2em);
+  height: var(--torreo-toggle-icon-size, 1.2em);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:host([compact]) button {
+  min-height: var(--torreo-toggle-compact-height, 32px);
+  min-width: var(--torreo-toggle-compact-height, 32px);
+  padding: var(--torreo-toggle-compact-button-padding, 0);
+}
+:host([compact]) .icon {
+  display: block;
+}
+/* Out of sight but still the button's name. */
+:host([compact]) .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 button[aria-pressed='true'] {
   background: var(--torreo-toggle-selected-background, CanvasText);
@@ -93,19 +162,29 @@ const Base: typeof HTMLElement =
  * `aria-pressed`. Register it with `defineToggle()`.
  *
  * Attributes: `label` (the group's accessible name), `label-auto`, `label-light`
- * and `label-dark`. Slots named `auto`, `light` and `dark` replace a button's
- * content, for icons.
+ * and `label-dark`, and `compact`, which shows each button as an icon with its
+ * label kept for screen readers and as a tooltip. Slots named `auto`, `light`
+ * and `dark` replace a button's content, for your own icons.
  */
 export class TorreoToggle extends Base {
-  static readonly observedAttributes = ['label', 'label-auto', 'label-light', 'label-dark'];
+  static readonly observedAttributes = ['label', 'label-auto', 'label-light', 'label-dark', 'compact'];
 
   #theme: ThemeController | null = null;
   #unsubscribe: (() => void) | null = null;
   #group: HTMLElement | null = null;
   #buttons = new Map<Mode, HTMLButtonElement>();
-  #fallbacks = new Map<Mode, HTMLSlotElement>();
+  #labelTexts = new Map<Mode, HTMLSpanElement>();
   #reconnect = () => this.#connect();
   #onPageClick = (event: MouseEvent) => this.#pageClick(event);
+
+  /** Whether the buttons show as icons (the `compact` attribute). */
+  get compact(): boolean {
+    return this.hasAttribute('compact');
+  }
+
+  set compact(value: boolean) {
+    this.toggleAttribute('compact', Boolean(value));
+  }
 
   /** The controller this toggle uses. Defaults to the one given to `defineToggle()`. */
   get theme(): ThemeController | null {
@@ -148,13 +227,17 @@ export class TorreoToggle extends Base {
       button.dataset.mode = mode;
       button.setAttribute('part', `button ${mode}`);
       button.setAttribute('aria-pressed', 'false');
+      // The slot's fallback: an icon, shown when compact, and the label.
       const slot = document.createElement('slot');
       slot.name = mode;
+      const text = document.createElement('span');
+      text.className = 'label';
+      slot.append(icon(mode), text);
       button.append(slot);
       button.addEventListener('click', () => this.theme?.set(mode, button));
       group.append(button);
       this.#buttons.set(mode, button);
-      this.#fallbacks.set(mode, slot);
+      this.#labelTexts.set(mode, text);
     }
     root.append(group);
     this.#group = group;
@@ -185,9 +268,14 @@ export class TorreoToggle extends Base {
   #labels(): void {
     if (!this.#group) return;
     this.#group.setAttribute('aria-label', this.getAttribute('label') ?? DEFAULT_GROUP_LABEL);
+    const compact = this.compact;
     for (const mode of MODES) {
-      const slot = this.#fallbacks.get(mode)!;
-      slot.textContent = this.getAttribute(`label-${mode}`) ?? DEFAULT_LABELS[mode];
+      const text = this.getAttribute(`label-${mode}`) ?? DEFAULT_LABELS[mode];
+      this.#labelTexts.get(mode)!.textContent = text;
+      // A tooltip, since the compact toggle shows only icons.
+      const button = this.#buttons.get(mode)!;
+      if (compact) button.title = text;
+      else button.removeAttribute('title');
     }
   }
 

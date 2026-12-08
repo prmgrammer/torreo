@@ -112,6 +112,38 @@ describe('markup', () => {
     expect(label(buttons(el)[0]!)).toBe('Auto');
   });
 
+  it('draws an icon for each button, hidden from screen readers', () => {
+    const el = mount();
+    const icons = buttons(el).map((b) => b.querySelector('svg'));
+    expect(icons.every((svg) => svg?.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(icons.every((svg) => svg?.getAttribute('part') === 'icon')).toBe(true);
+    expect(icons.every((svg) => svg!.children.length > 0)).toBe(true);
+  });
+
+  it('goes compact with the attribute or the property, keeping the labels', () => {
+    const el = mount('<torreo-toggle compact label-dark="Night"></torreo-toggle>');
+    expect(el.compact).toBe(true);
+    // The labels stay in the buttons, so they keep their names; a tooltip shows them.
+    expect(buttons(el).map(label)).toEqual(['Auto', 'Light', 'Night']);
+    expect(buttons(el).map((b) => b.title)).toEqual(['Auto', 'Light', 'Night']);
+    el.setAttribute('label-auto', 'System');
+    expect(buttons(el)[0]!.title).toBe('System');
+
+    el.compact = false;
+    expect(el.hasAttribute('compact')).toBe(false);
+    expect(buttons(el).every((b) => !b.hasAttribute('title'))).toBe(true);
+    el.compact = true;
+    expect(el.hasAttribute('compact')).toBe(true);
+    expect(buttons(el)[2]!.title).toBe('Night');
+  });
+
+  it('keeps clicks working while compact', () => {
+    const el = mount('<torreo-toggle compact></torreo-toggle>');
+    buttons(el)[2]!.click();
+    expect(theme.mode).toBe('dark');
+    expect(pressed(el)).toEqual(['dark']);
+  });
+
   it('styles itself through custom properties', () => {
     const el = mount();
     const css = [
@@ -123,6 +155,8 @@ describe('markup', () => {
       '--torreo-toggle-selected-color',
       '--torreo-toggle-height',
       '--torreo-toggle-focus-color',
+      '--torreo-toggle-compact-height',
+      '--torreo-toggle-icon-size',
     ]) {
       expect(css).toContain(property);
     }
