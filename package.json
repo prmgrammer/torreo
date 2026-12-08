@@ -1,6 +1,6 @@
 {
   "name": "torreo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Light and dark themes with no flash on load, and transitions between them",
   "keywords": [
     "theme",
