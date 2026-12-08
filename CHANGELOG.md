@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format is based on
 
 - The README's live demo link goes to the post introducing Torreo.
 
+### Fixed
+
+- `<torreo-toggle>` takes clicks while a transition runs, when they only change the mode (Auto and Dark on a dark system, say). The browser sends clicks during a transition to `<html>`, so they used to be lost until it finished.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

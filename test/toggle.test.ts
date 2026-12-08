@@ -213,3 +213,93 @@ describe('behaviour', () => {
     for (const off of unsubscribes) expect(off).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('clicks during a view transition', () => {
+  // Lay the buttons out side by side: Auto at x 0-99, Light at 100-199, Dark at 200-299.
+  function layOut(el: Element) {
+    buttons(el).forEach((button, i) => {
+      button.getBoundingClientRect = () =>
+        ({ left: i * 100, right: i * 100 + 100, top: 0, bottom: 40, width: 100, height: 40, x: i * 100, y: 0 }) as DOMRect;
+    });
+  }
+
+  /** A click that the transition's snapshot sent to <html>, at x on the buttons' row. */
+  function clickPage(x: number, y = 20) {
+    document.documentElement.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+  }
+
+  function useSystem(dark: boolean) {
+    theme.destroy();
+    mockSystem(dark);
+    theme = createTheme({ transition: 'none' });
+    defineToggle({ theme });
+  }
+
+  it('passes a click on Auto or Dark through when the theme stays dark', () => {
+    useSystem(true);
+    const el = mount();
+    layOut(el);
+    theme.set('dark');
+    clickPage(50);
+    expect(theme.mode).toBe('auto');
+    expect(pressed(el)).toEqual(['auto']);
+    clickPage(250);
+    expect(theme.mode).toBe('dark');
+    expect(pressed(el)).toEqual(['dark']);
+  });
+
+  it('passes a click on Auto or Light through when the theme stays light', () => {
+    useSystem(false);
+    const el = mount();
+    layOut(el);
+    theme.set('light');
+    clickPage(50);
+    expect(theme.mode).toBe('auto');
+    clickPage(150);
+    expect(theme.mode).toBe('light');
+  });
+
+  it('leaves a switch of theme until the transition is over', () => {
+    useSystem(true);
+    const el = mount();
+    layOut(el);
+    theme.set('auto');
+    const set = vi.spyOn(theme, 'set');
+    clickPage(150);
+    expect(set).not.toHaveBeenCalled();
+    expect(theme.mode).toBe('auto');
+    expect(theme.effective).toBe('dark');
+  });
+
+  it('ignores clicks on the page away from the buttons', () => {
+    useSystem(true);
+    const el = mount();
+    layOut(el);
+    theme.set('dark');
+    const set = vi.spyOn(theme, 'set');
+    clickPage(50, 200);
+    clickPage(400);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('handles an ordinary click on a button once', () => {
+    useSystem(true);
+    const el = mount();
+    layOut(el);
+    theme.set('dark');
+    const set = vi.spyOn(theme, 'set');
+    buttons(el)[0]!.click();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(theme.mode).toBe('auto');
+  });
+
+  it('stops listening to the page when removed', () => {
+    useSystem(true);
+    const el = mount();
+    layOut(el);
+    theme.set('dark');
+    el.remove();
+    clickPage(50);
+    expect(theme.mode).toBe('dark');
+  });
+});

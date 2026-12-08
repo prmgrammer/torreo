@@ -116,6 +116,8 @@ Style each theme with the attribute, and keep a `prefers-color-scheme` fallback 
 
 For icons, put content in the slots named `auto`, `light` and `dark`. Give icon-only content an accessible name, for example `<svg slot="dark" aria-label="Dark" role="img">`.
 
+While a transition runs, the browser sends clicks on the page to `<html>`. The toggle still takes a click on a button that only changes the mode, such as Auto to Dark when the system is dark. A click that would change the theme waits until the transition ends.
+
 ### `torreo/head`
 
 | Export | Description |

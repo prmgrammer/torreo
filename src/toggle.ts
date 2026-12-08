@@ -1,5 +1,5 @@
 import { createTheme, type ThemeController } from './controller.js';
-import { MODES, type Mode } from './shared.js';
+import { DARK_QUERY, MODES, type Mode, type Theme } from './shared.js';
 
 const DEFAULT_LABELS: Record<Mode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
 const DEFAULT_GROUP_LABEL = 'Theme';
@@ -73,6 +73,12 @@ function styles(root: ShadowRoot): void {
   }
 }
 
+/** The theme `mode` shows right now. */
+function resolve(mode: Mode): Theme {
+  if (mode !== 'auto') return mode;
+  return typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
+}
+
 let defaultTheme: ThemeController | null = null;
 
 /** Reconnect functions of toggles on the page, run when the default controller changes. */
@@ -99,6 +105,7 @@ export class TorreoToggle extends Base {
   #buttons = new Map<Mode, HTMLButtonElement>();
   #fallbacks = new Map<Mode, HTMLSlotElement>();
   #reconnect = () => this.#connect();
+  #onPageClick = (event: MouseEvent) => this.#pageClick(event);
 
   /** The controller this toggle uses. Defaults to the one given to `defineToggle()`. */
   get theme(): ThemeController | null {
@@ -114,10 +121,12 @@ export class TorreoToggle extends Base {
     this.#build();
     connected.add(this.#reconnect);
     this.#connect();
+    this.ownerDocument.addEventListener('click', this.#onPageClick);
   }
 
   disconnectedCallback(): void {
     connected.delete(this.#reconnect);
+    this.ownerDocument.removeEventListener('click', this.#onPageClick);
     this.#unsubscribe?.();
     this.#unsubscribe = null;
   }
@@ -150,6 +159,27 @@ export class TorreoToggle extends Base {
     root.append(group);
     this.#group = group;
     this.#labels();
+  }
+
+  /**
+   * While a view transition runs, the page is a snapshot that the browser skips
+   * when it works out what a click hit, so a click on a button lands on <html>
+   * instead. Pass it on to the button under the pointer, but only when it
+   * changes the mode and not the theme on the page (Dark and Auto on a dark
+   * system): a switch of theme waits for the running one to finish.
+   */
+  #pageClick(event: MouseEvent): void {
+    if (event.target !== this.ownerDocument.documentElement) return;
+    const theme = this.theme;
+    if (!theme) return;
+    for (const [mode, button] of this.#buttons) {
+      const box = button.getBoundingClientRect();
+      const inside =
+        event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
+      if (!inside) continue;
+      if (mode !== theme.mode && resolve(mode) === theme.effective) theme.set(mode, button);
+      return;
+    }
   }
 
   #labels(): void {
