@@ -11,7 +11,7 @@ Light and dark themes with no flash on load, and transitions between them.
 - Sets `color-scheme`, so scrollbars and form controls match.
 - Zero dependencies, ESM, typed, and each part is its own export.
 
-**Live demo:** [prmgrammer.com](https://prmgrammer.com) uses Torreo. Try the switch in the header.
+**Live demo:** [Introducing Torreo](https://prmgrammer.com/posts/torreo/) on prmgrammer.com, which uses it. Try the switch in the header.
 
 ## Install
 
