@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
 
 - A compact `<torreo-toggle>`: the `compact` attribute (or property) shows each button as an icon, a half-filled circle for Auto, a sun for Light and a moon for Dark, with its label kept for screen readers and as a tooltip. Sized with `--torreo-toggle-compact-height`, `--torreo-toggle-compact-button-padding` and `--torreo-toggle-icon-size`, and the icons are exposed as the `icon` part.
@@ -37,6 +39,8 @@ All notable changes to this project are documented here. The format is based on
 - Only one transition runs at a time; a new switch skips the running one.
 - `<torreo-toggle>`: three buttons with `aria-pressed` in a labelled group, registered with `defineToggle()`. Labels come from attributes or slots, styling from CSS custom properties and parts. Every toggle on a page shares one controller.
 
-[Unreleased]: https://github.com/prmgrammer/torreo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/prmgrammer/torreo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/prmgrammer/torreo/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/prmgrammer/torreo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/prmgrammer/torreo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/prmgrammer/torreo/releases/tag/v0.1.0
