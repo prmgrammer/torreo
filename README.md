@@ -192,7 +192,7 @@ Add the `compact` attribute (or set the `compact` property) to show each button 
 | `--torreo-toggle-compact-button-padding` | `0` | Compact button padding |
 | `--torreo-toggle-icon-size` | `1.2em` | Icon size |
 
-A navigation that folds as space runs out can switch it for you: [Pergo](https://github.com/prmgrammer/pergo) sets `compact` on the toggle while its links are compact.
+A navigation that folds as space runs out can switch it for you: [Aditus](https://github.com/prmgrammer/aditus) sets `compact` on the toggle while its links are compact.
 
 ## Transitions
 
